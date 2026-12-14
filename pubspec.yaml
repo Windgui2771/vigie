@@ -3,7 +3,7 @@ description: "Vigie — pilotage du homelab depuis le téléphone"
 publish_to: 'none'
 
 # Le nombre après « + » doit augmenter à chaque version publiée (pour l'OTA).
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.5.0
