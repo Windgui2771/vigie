@@ -28,12 +28,29 @@ jobs:
       - name: Générer le projet Android
         run: flutter create . --org com.windgui --project-name vigie --platforms=android
 
-      - name: Nom de l'appli + autorisation d'installation (OTA)
+      - name: Ajustements Android (nom, OTA, desugaring, biométrie)
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="vigie"/android:label="Vigie"/' "$MANIFEST"
           grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || \
             sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' "$MANIFEST"
+
+          # ota_update exige le core library desugaring
+          G=android/app/build.gradle.kts
+          if [ -f "$G" ]; then
+            sed -i 's/\(compileOptions {\)/\1\n        isCoreLibraryDesugaringEnabled = true/' "$G"
+            printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$G"
+          else
+            G=android/app/build.gradle
+            sed -i 's/\(compileOptions {\)/\1\n        coreLibraryDesugaringEnabled true/' "$G"
+            printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n' >> "$G"
+          fi
+
+          # local_auth (empreinte) exige FlutterFragmentActivity
+          MA=$(find android/app/src/main -name MainActivity.kt)
+          [ -n "$MA" ] && sed -i 's/FlutterActivity/FlutterFragmentActivity/g' "$MA"
+          echo "MainActivity: $MA"
+          cat "$MA" 2>/dev/null || true
 
       - name: Dépendances
         run: flutter pub get
