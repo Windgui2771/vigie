@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -55,6 +56,18 @@ class _HomeShellState extends State<HomeShell> {
     if (ok == true && mounted) await context.read<AppState>().unpair();
   }
 
+  Future<void> _about() async {
+    final info = await PackageInfo.fromPlatform();
+    if (!mounted) return;
+    showAboutDialog(
+      context: context,
+      applicationName: 'Vigie',
+      applicationVersion: 'Version ${info.version}',
+      applicationIcon: Icon(Icons.radar, color: VigieColors.primary),
+      children: const [Text('Pilotage du homelab depuis le téléphone.')],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -72,10 +85,12 @@ class _HomeShellState extends State<HomeShell> {
             onSelected: (v) {
               if (v == 'update') _checkUpdate();
               if (v == 'server') _changeServer();
+              if (v == 'about') _about();
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'update', child: Text('Rechercher une mise à jour')),
               PopupMenuItem(value: 'server', child: Text('Changer de serveur')),
+              PopupMenuItem(value: 'about', child: Text('À propos')),
             ],
           ),
         ],

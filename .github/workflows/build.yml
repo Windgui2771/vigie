@@ -90,6 +90,8 @@ jobs:
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.v.outputs.version) }}
           name: Vigie ${{ steps.v.outputs.version }}
+          body: |
+            Mise à jour de Vigie en version ${{ steps.v.outputs.version }}.
           files: |
             vigie-${{ steps.v.outputs.version }}.apk
             SHA256SUMS
