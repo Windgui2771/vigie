@@ -32,6 +32,8 @@ jobs:
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="vigie"/android:label="Vigie"/' "$MANIFEST"
+          grep -q 'permission.INTERNET' "$MANIFEST" || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
           grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || \
             sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application#' "$MANIFEST"
 
