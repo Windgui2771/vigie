@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:ota_update/ota_update.dart';
+import 'package:open_filex/open_filex.dart';
 
-import 'config.dart';
 import 'theme.dart';
 import 'update_service.dart';
 
@@ -42,10 +41,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   String? _status;
   bool _running = false;
 
-  void _install() {
+  Future<void> _install() async {
     final u = widget.update;
-    if (u.apkUrl == null || u.sha256 == null) {
-      setState(() => _status = 'Cette version ne contient pas de fichier installable vérifié.');
+    if (u.apkUrl == null) {
+      setState(() => _status = 'Cette version ne contient pas de fichier installable.');
       return;
     }
     setState(() {
@@ -54,44 +53,39 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _status = 'Téléchargement…';
     });
     try {
-      OtaUpdate()
-          .execute(u.apkUrl!, destinationFilename: '${AppConfig.apkPrefix}-${u.version}.apk', sha256checksum: u.sha256)
-          .listen((event) {
-        if (!mounted) return;
-        setState(() {
-          switch (event.status) {
-            case OtaStatus.DOWNLOADING:
-              _progress = (double.tryParse(event.value ?? '') ?? 0) / 100;
-              _status = 'Téléchargement… ${event.value ?? 0} %';
-            case OtaStatus.INSTALLING:
-            case OtaStatus.INSTALLATION_DONE:
-              _progress = 1;
-              _status = 'Installation : confirmez sur l’écran d’Android.';
-              _running = false;
-            case OtaStatus.CHECKSUM_ERROR:
-              _status = 'Le fichier téléchargé ne correspond pas à l’empreinte publiée : installation annulée.';
-              _running = false;
-            case OtaStatus.PERMISSION_NOT_GRANTED_ERROR:
-              _status = 'Autorisez Vigie à installer des applications (réglages Android), puis réessayez.';
-              _running = false;
-            default:
-              _status = 'La mise à jour a échoué. Réessayez plus tard.';
-              _running = false;
-          }
-        });
-      }, onError: (Object _) {
+      final file = await widget.service.downloadApk(u, (p) {
         if (mounted) {
           setState(() {
-            _status = 'La mise à jour a échoué. Réessayez plus tard.';
-            _running = false;
+            _progress = p;
+            _status = 'Téléchargement… ${(p * 100).round()} %';
           });
         }
       });
-    } on OtaUpdateException {
+      if (!mounted) return;
       setState(() {
-        _status = 'La mise à jour a échoué. Réessayez plus tard.';
-        _running = false;
+        _progress = 1;
+        _status = 'Ouverture de l’installeur Android…';
       });
+      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+      if (!mounted) return;
+      if (result.type != ResultType.done) {
+        setState(() {
+          _status = 'Impossible d’ouvrir l’installeur : ${result.message}';
+          _running = false;
+        });
+      } else {
+        setState(() {
+          _status = 'Confirme l’installation sur l’écran d’Android.';
+          _running = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _status = 'La mise à jour a échoué : $e';
+          _running = false;
+        });
+      }
     }
   }
 

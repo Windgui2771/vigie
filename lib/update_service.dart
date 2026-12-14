@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'config.dart';
 
@@ -17,12 +20,12 @@ class AppUpdate {
   final String? sha256;
 }
 
-/// Recherche de mises à jour dans les versions publiées du dépôt GitHub.
+/// Recherche et téléchargement des mises à jour publiées sur GitHub.
 ///
-/// L'APK n'est installé que si son empreinte SHA-256 correspond à celle du
-/// fichier `SHA256SUMS` publié avec la version : un fichier altéré en route
-/// est refusé. Android vérifie en plus que la signature est la même que celle
-/// de l'application installée.
+/// L'installation se fait ensuite via l'installeur Android standard
+/// (ouverture de l'APK), même chemin qu'une installation manuelle.
+/// L'APK n'est ouvert que si son empreinte SHA-256 correspond à celle
+/// publiée dans `SHA256SUMS` ; Android vérifie en plus la signature.
 class UpdateService {
   UpdateService({http.Client? client}) : _http = client ?? http.Client();
   final http.Client _http;
@@ -69,6 +72,38 @@ class UpdateService {
       apkUrl: apkName == null ? null : urlFor((n) => n == apkName),
       sha256: sha,
     );
+  }
+
+  /// Télécharge l'APK, vérifie son empreinte, et renvoie le fichier local.
+  /// [onProgress] reçoit une valeur entre 0 et 1 (si la taille est connue).
+  Future<File> downloadApk(AppUpdate update, void Function(double)? onProgress) async {
+    if (update.apkUrl == null) throw Exception('Aucun fichier à télécharger.');
+    final request = http.Request('GET', Uri.parse(update.apkUrl!));
+    final response = await _http.send(request).timeout(const Duration(seconds: 60));
+    if (response.statusCode != 200) {
+      throw Exception('Téléchargement impossible (${response.statusCode}).');
+    }
+    final total = response.contentLength ?? 0;
+    final chunks = <int>[];
+    var received = 0;
+    await for (final chunk in response.stream) {
+      chunks.addAll(chunk);
+      received += chunk.length;
+      if (total > 0 && onProgress != null) onProgress(received / total);
+    }
+    final bytes = Uint8List.fromList(chunks);
+
+    if (update.sha256 != null) {
+      final digest = sha256.convert(bytes).toString().toLowerCase();
+      if (digest != update.sha256!.toLowerCase()) {
+        throw Exception('Empreinte du fichier invalide — installation annulée.');
+      }
+    }
+
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/${AppConfig.apkPrefix}-${update.version}.apk');
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
   }
 
   /// « 1.10.0 » est plus récent que « 1.9.3 » ; les suffixes sont ignorés.
