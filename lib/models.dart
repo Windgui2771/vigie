@@ -111,3 +111,92 @@ class CheatItem {
 
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'command': command, 'note': note};
 }
+
+// ---------------------------------------------------------------------------
+// Maison (Home Assistant)
+// ---------------------------------------------------------------------------
+
+double? _dbl(dynamic v) => v == null ? null : (v is num ? v.toDouble() : double.tryParse('$v'));
+
+class HomeEntity {
+  HomeEntity({required this.id, required this.name, required this.state, required this.available, this.deviceClass});
+
+  final String id;
+  final String name;
+  String state;
+  final bool available;
+  final String? deviceClass;
+
+  bool get isOn => state == 'on';
+
+  factory HomeEntity.fromJson(Map<String, dynamic> j) => HomeEntity(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        state: (j['state'] ?? '').toString(),
+        available: j['available'] == true,
+        deviceClass: j['deviceClass']?.toString(),
+      );
+}
+
+class Room {
+  Room({required this.name, required this.temperature, required this.unit, this.humidity, this.battery});
+
+  final String name;
+  final double temperature;
+  final String unit;
+  final double? humidity;
+  final double? battery;
+
+  factory Room.fromJson(Map<String, dynamic> j) => Room(
+        name: (j['name'] ?? '').toString(),
+        temperature: _dbl(j['temperature']) ?? 0,
+        unit: (j['unit'] ?? '°C').toString(),
+        humidity: _dbl(j['humidity']),
+        battery: _dbl(j['battery']),
+      );
+}
+
+class PowerItem {
+  PowerItem({required this.name, required this.value, required this.unit});
+
+  final String name;
+  final double value;
+  final String unit;
+
+  factory PowerItem.fromJson(Map<String, dynamic> j) => PowerItem(
+        name: (j['name'] ?? '').toString(),
+        value: _dbl(j['value']) ?? 0,
+        unit: (j['unit'] ?? 'W').toString(),
+      );
+}
+
+class HomeData {
+  HomeData({
+    required this.lights,
+    required this.outlets,
+    required this.automations,
+    required this.alerts,
+    required this.power,
+    required this.rooms,
+  });
+
+  final List<HomeEntity> lights;
+  final List<HomeEntity> outlets;
+  final List<HomeEntity> automations;
+  final List<HomeEntity> alerts;
+  final List<PowerItem> power;
+  final List<Room> rooms;
+
+  factory HomeData.fromJson(Map<String, dynamic> j) {
+    List<HomeEntity> ents(String k) =>
+        [for (final e in (j[k] as List? ?? const [])) HomeEntity.fromJson(e as Map<String, dynamic>)];
+    return HomeData(
+      lights: ents('lights'),
+      outlets: ents('outlets'),
+      automations: ents('automations'),
+      alerts: ents('alerts'),
+      power: [for (final e in (j['power'] as List? ?? const [])) PowerItem.fromJson(e as Map<String, dynamic>)],
+      rooms: [for (final e in (j['rooms'] as List? ?? const [])) Room.fromJson(e as Map<String, dynamic>)],
+    );
+  }
+}

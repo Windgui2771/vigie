@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../update_service.dart';
 import 'dashboard_screen.dart';
+import 'maison_screen.dart';
 import 'actions_screen.dart';
 import 'cheatsheet_screen.dart';
 
@@ -19,8 +20,8 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  static const _titles = ['Tableau de bord', 'Actions', 'Pense-bête'];
-  final _screens = const [DashboardScreen(), ActionsScreen(), CheatsheetScreen()];
+  static const _titles = ['Tableau de bord', 'Maison', 'Actions', 'Pense-bête'];
+  final _screens = const [DashboardScreen(), MaisonScreen(), ActionsScreen(), CheatsheetScreen()];
 
   Future<void> _checkUpdate() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -101,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.speed_outlined), selectedIcon: Icon(Icons.speed), label: 'Statut'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Maison'),
           NavigationDestination(icon: Icon(Icons.bolt_outlined), selectedIcon: Icon(Icons.bolt), label: 'Actions'),
           NavigationDestination(icon: Icon(Icons.sticky_note_2_outlined), selectedIcon: Icon(Icons.sticky_note_2), label: 'Pense-bête'),
         ],

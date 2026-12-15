@@ -72,6 +72,17 @@ class VigieApi {
     if (r.statusCode != 200) throw ApiException(r.statusCode, 'Échec de l’enregistrement.');
   }
 
+  Future<HomeData> home() async => HomeData.fromJson(await _getJson('/api/home'));
+
+  /// Bascule une lumière, une prise ou une automatisation ; renvoie le nouvel état.
+  Future<String> toggleHome(String id) async {
+    final r = await _http
+        .post(_u('/api/home/toggle'), headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode({'id': id}))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw ApiException(r.statusCode, _error(r));
+    return (jsonDecode(utf8.decode(r.bodyBytes))['state'] ?? '').toString();
+  }
+
   String _error(http.Response r) {
     try {
       return (jsonDecode(utf8.decode(r.bodyBytes))['error'] ?? 'Erreur ${r.statusCode}').toString();
