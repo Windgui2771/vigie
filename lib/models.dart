@@ -178,8 +178,10 @@ class HomeData {
     required this.alerts,
     required this.power,
     required this.rooms,
+    required this.cameras,
   });
 
+  final List<HomeEntity> cameras;
   final List<HomeEntity> lights;
   final List<HomeEntity> outlets;
   final List<HomeEntity> automations;
@@ -197,6 +199,7 @@ class HomeData {
       alerts: ents('alerts'),
       power: [for (final e in (j['power'] as List? ?? const [])) PowerItem.fromJson(e as Map<String, dynamic>)],
       rooms: [for (final e in (j['rooms'] as List? ?? const [])) Room.fromJson(e as Map<String, dynamic>)],
+      cameras: ents('cameras'),
     );
   }
 }

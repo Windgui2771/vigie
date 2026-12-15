@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -73,6 +74,15 @@ class VigieApi {
   }
 
   Future<HomeData> home() async => HomeData.fromJson(await _getJson('/api/home'));
+
+  /// Instantané JPEG d'une caméra (peut prendre ~10 s pour une caméra sur batterie).
+  Future<Uint8List> cameraSnapshot(String id) async {
+    final r = await _http
+        .get(_u('/api/home/camera?id=${Uri.encodeQueryComponent(id)}'), headers: _auth)
+        .timeout(const Duration(seconds: 35));
+    if (r.statusCode != 200) throw ApiException(r.statusCode, _error(r));
+    return r.bodyBytes;
+  }
 
   /// Bascule une lumière, une prise ou une automatisation ; renvoie le nouvel état.
   Future<String> toggleHome(String id) async {

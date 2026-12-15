@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -122,6 +123,14 @@ class _MaisonScreenState extends State<MaisonScreen> {
                 onTap: _toggle,
               ),
             ),
+          if (d.cameras.isNotEmpty)
+            SectionCard(
+              title: 'Caméras',
+              trailing: Text('à la demande', style: TextStyle(color: VigieColors.textMuted, fontSize: 12)),
+              child: Column(
+                children: [for (final c in d.cameras) _CameraCard(key: ValueKey(c.id), camera: c)],
+              ),
+            ),
           if (d.alerts.isNotEmpty)
             SectionCard(
               title: 'Capteurs',
@@ -151,6 +160,129 @@ class _MaisonScreenState extends State<MaisonScreen> {
   Widget _countOn(List<HomeEntity> l) {
     final on = l.where((e) => e.isOn).length;
     return Text('$on allumée${on > 1 ? 's' : ''}', style: TextStyle(color: VigieColors.textMuted, fontSize: 12));
+  }
+}
+
+/// Une caméra : l'instantané n'est chargé que sur demande (piles préservées).
+class _CameraCard extends StatefulWidget {
+  const _CameraCard({super.key, required this.camera});
+  final HomeEntity camera;
+
+  @override
+  State<_CameraCard> createState() => _CameraCardState();
+}
+
+class _CameraCardState extends State<_CameraCard> {
+  Uint8List? _bytes;
+  bool _loading = false;
+  String? _error;
+  DateTime? _at;
+
+  Future<void> _fetch() async {
+    final api = context.read<AppState>().api;
+    if (api == null || _loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final b = await api.cameraSnapshot(widget.camera.id);
+      if (!mounted) return;
+      setState(() {
+        _bytes = b;
+        _at = DateTime.now();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  void _fullscreen() {
+    final bytes = _bytes;
+    if (bytes == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(widget.camera.name)),
+        body: Center(child: InteractiveViewer(maxScale: 5, child: Image.memory(bytes))),
+      ),
+    ));
+  }
+
+  String _hhmmss(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.camera;
+    final avail = c.available;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.videocam, color: avail ? VigieColors.primary : VigieColors.textMuted, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.name, style: TextStyle(color: avail ? VigieColors.text : VigieColors.textMuted, fontWeight: FontWeight.w600)),
+                    Text(
+                      !avail ? 'Indisponible' : (_at != null ? 'Image de ${_hhmmss(_at!)}' : 'Appuie pour voir'),
+                      style: TextStyle(color: VigieColors.textMuted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              if (avail)
+                _loading
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                      )
+                    : IconButton(
+                        tooltip: _bytes == null ? 'Voir' : 'Rafraîchir',
+                        icon: Icon(_bytes == null ? Icons.visibility : Icons.refresh),
+                        onPressed: _fetch,
+                      ),
+            ],
+          ),
+          if (_loading && _bytes == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 30),
+              child: Text('Réveil de la caméra… (jusqu’à 10 s sur batterie)',
+                  style: TextStyle(color: VigieColors.textMuted, fontSize: 12)),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 30),
+              child: Text(_error!, style: TextStyle(color: VigieColors.danger, fontSize: 12)),
+            ),
+          if (_bytes != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: GestureDetector(
+                onTap: _fullscreen,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.memory(_bytes!, fit: BoxFit.cover, gaplessPlayback: true),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
