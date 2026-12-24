@@ -93,6 +93,22 @@ class VigieApi {
     return (jsonDecode(utf8.decode(r.bodyBytes))['state'] ?? '').toString();
   }
 
+  /// État de l'accès sudo temporaire de Claude.
+  Future<Map<String, dynamic>> sudoState() async => _getJson('/api/sudo');
+
+  /// Demande l'ouverture : la validation se fait sur Telegram (bouton du bot).
+  Future<void> sudoRequest(int minutes) => _postSudo({'action': 'demander', 'minutes': minutes});
+
+  /// Ferme l'accès immédiatement (effectif dans la minute).
+  Future<void> sudoClose() => _postSudo({'action': 'fermer'});
+
+  Future<void> _postSudo(Map<String, dynamic> body) async {
+    final r = await _http
+        .post(_u('/api/sudo'), headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw ApiException(r.statusCode, _error(r));
+  }
+
   String _error(http.Response r) {
     try {
       return (jsonDecode(utf8.decode(r.bodyBytes))['error'] ?? 'Erreur ${r.statusCode}').toString();
